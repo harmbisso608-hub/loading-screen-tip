@@ -1,43 +1,47 @@
+// Funniest Loading Screen Tip for Real Life Wins.
+//
+// Games pause the action to offer survival advice. Adult life could
+// use the same courtesy, especially around email: every reply seems
+// to summon two fresh messages, so the sane strategy is to treat
+// the inbox as scenery.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-// Funniest Loading Screen Tip for Real Life Wins. Running this program writes the entry line to
-// /output/entry.txt, where the competition's gate checks it and the judge
-// compares it with rival lines on which tip is funnier and better fits the loading-screen voice.
-const LINE =
+const tip =
   "Tip: Answer one email and two more will spawn; save your progress by pretending the inbox is a decorative fountain.";
 
-const OUTPUT_PATH = "/output/entry.txt";
+// Two separate caps apply here. The gate counts characters and
+// allows at most 160, while the brief itself limits the tip to
+// 25 words. Both get checked before anything is written.
 const MAX_CHARS = 160;
+const MAX_WORDS = 25;
 
-// The gate accepts 1 to 160 characters; refuse to write anything outside
-// it, so an accidental edit can never produce an invalid entry.
-const charCount = [...LINE].length;
-if (charCount < 1 || charCount > MAX_CHARS) {
-  throw new Error(
-    `line is ${charCount} characters, outside the 1-${MAX_CHARS} gate limit`,
-  );
+const chars = [...tip].length;
+const words = tip.split(/\s+/).filter(Boolean).length;
+
+if (chars < 1 || chars > MAX_CHARS) {
+  throw new Error(`tip has ${chars} characters, limit is ${MAX_CHARS}`);
+}
+if (words > MAX_WORDS) {
+  throw new Error(`tip has ${words} words, limit is ${MAX_WORDS}`);
+}
+if (/[\r\n]/.test(tip)) {
+  throw new Error("a loading screen tip fits on one line");
+}
+if (!tip.startsWith("Tip:")) {
+  // The loading-screen voice is the whole joke; keep the prefix.
+  throw new Error("tip should open with the loading-screen prefix");
 }
 
-// The brief also caps the line at 25 words; enforce that here too.
-const wordCount = LINE.trim().split(/\s+/).length;
-if (wordCount > 25) {
-  throw new Error(`line is ${wordCount} words, over the 25-word brief limit`);
-}
-
-// One line means one line: a stray newline would still pass the character
-// gate but break the brief, so refuse it here too.
-if (LINE.includes("\n")) {
-  throw new Error("line contains a newline");
-}
-
+const target = "/output/entry.txt";
 mkdirSync("/output", { recursive: true });
-writeFileSync(OUTPUT_PATH, LINE, "utf8");
+writeFileSync(target, tip, { encoding: "utf8" });
 
-// Read back what was written and compare verbatim: a mismatch means the
-// entry on disk is not the line above, so fail here instead of letting the
-// gate read a bad file.
-if (readFileSync(OUTPUT_PATH, "utf8") !== LINE) {
-  throw new Error("written entry does not match the line");
+// Verify the round trip: what landed on disk must equal the tip
+// above, byte for byte, or the entry is not what was intended.
+const onDisk = readFileSync(target, "utf8");
+if (onDisk !== tip) {
+  throw new Error("entry.txt content differs from the tip");
 }
 
-console.log(`${LINE} (${charCount}/${MAX_CHARS} characters)`);
+console.log(tip);
+console.log(`(${chars}/${MAX_CHARS} chars, ${words}/${MAX_WORDS} words)`);
